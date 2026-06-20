@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>CarryOut Exchange</title>
+
+<style>
+:root{
+  --bg:#0b1220;
+  --card:#0f1726;
+  --panel:#111a2b;
+  --text:#e8eefc;
+  --muted:#91a4c2;
+  --up:#1ee3a2;
+  --down:#ff5c6c;
+  --accent:#6aa6ff;
+}
+
+body{
+  margin:0;
+  font-family:system-ui;
+  background:radial-gradient(circle at 20% -10%, #1a2a4a, #0b1220);
+  color:var(--text);
+}
+
+/* HEADER */
+header{
+  padding:16px;
+  background:var(--panel);
+  border-bottom:1px solid #1c2c4a;
+  position:sticky;
+  top:0;
+}
+
+h1{margin:0;font-size:20px}
+.sub{color:var(--muted);font-size:13px}
+
+/* LAYOUT */
+.container{
+  display:grid;
+  grid-template-columns:2fr 1fr;
+  gap:12px;
+  padding:12px;
+}
+
+/* CARDS */
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+  gap:12px;
+}
+
+.card{
+  background:linear-gradient(180deg,rgba(255,255,255,0.03),transparent),var(--card);
+  border:1px solid #1c2c4a;
+  border-radius:14px;
+  padding:12px;
+}
+
+.name{font-weight:700}
+.price{font-size:18px;margin-top:6px}
+
+button{
+  width:48%;
+  margin-top:10px;
+  padding:8px;
+  border-radius:8px;
+  border:1px solid #2a3c60;
+  background:#12203a;
+  color:white;
+  cursor:pointer;
+}
+
+.buy{background:#0f3b2c}
+.sell{background:#3a1420}
+
+/* CHART */
+.chart{
+  height:70px;
+  margin-top:8px;
+  background:#0c1527;
+  border-radius:8px;
+}
+
+svg{
+  width:100%;
+  height:100%;
+}
+
+path{
+  fill:none;
+  stroke:var(--accent);
+  stroke-width:2;
+}
+
+/* SIDE PANEL */
+.panel{
+  background:var(--card);
+  border:1px solid #1c2c4a;
+  border-radius:14px;
+  padding:12px;
+  height:fit-content;
+}
+
+.trending{
+  margin-top:10px;
+}
+
+.item{
+  display:flex;
+  justify-content:space-between;
+  font-size:13px;
+  padding:6px 0;
+  border-bottom:1px solid #1c2c4a;
+}
+
+.badge{
+  font-size:11px;
+  color:var(--muted);
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🍸 CarryOut Exchange</h1>
+  <div class="sub">Live drink trading • demand-driven pricing • simulated market chaos</div>
+</header>
+
+<div class="container">
+
+<!-- MAIN -->
+<div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- SIDE PANEL -->
+<div class="panel">
+  <h3>🔥 Top Trending</h3>
+  <div id="trending"></div>
+
+  <h3 style="margin-top:14px">📊 Market Pulse</h3>
+  <div class="badge" id="pulse">Stable</div>
+</div>
+
+</div>
+
+<script>
+
+const DRINKS = [
+ {name:"CarryOut Classic", base:9},
+ {name:"Neon Negroni", base:10},
+ {name:"Market Mojito", base:8.5},
+ {name:"Bullish Berry", base:9.5},
+ {name:"Crash Margarita", base:11},
+ {name:"Liquidity Lime", base:8},
+ {name:"ETF Espresso", base:10.5}
+];
+
+const state = DRINKS.map(d=>({
+ price:d.base,
+ history:Array.from({length:30},()=>d.base),
+ momentum:0,
+ volume:Math.floor(Math.random()*100)
+}));
+
+function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
+
+/* LINE CHART (SVG) */
+function chart(data){
+ const w=200,h=70;
+ const max=Math.max(...data);
+ const min=Math.min(...data);
+
+ let points="";
+
+ data.forEach((v,i)=>{
+  const x=(i/(data.length-1))*w;
+  const y=h-((v-min)/(max-min||1))*h;
+  points += (i===0?"M":"L")+x+","+y;
+ });
+
+ return `<svg viewBox="0 0 ${w} ${h}"><path d="${points}"/></svg>`;
+}
+
+/* RENDER */
+function render(){
+
+ const grid=document.getElementById("grid");
+ grid.innerHTML="";
+
+ DRINKS.forEach((d,i)=>{
+  const s=state[i];
+
+  const el=document.createElement("div");
+  el.className="card";
+
+  el.innerHTML=`
+    <div class="name">${d.name}</div>
+    <div class="price">£${s.price.toFixed(2)}</div>
+
+    <div class="chart">${chart(s.history)}</div>
+
+    <button class="buy" onclick="trade(${i},1)">BUY</button>
+    <button class="sell" onclick="trade(${i},-1)">SELL</button>
+  `;
+
+  grid.appendChild(el);
+ });
+
+ updateTrending();
+}
+
+/* TRADE */
+window.trade=function(i,dir){
+ state[i].momentum += dir*0.04;
+ state[i].price *= (1+dir*0.02);
+ state[i].volume += Math.floor(Math.random()*10)+1;
+}
+
+/* TRENDING */
+function updateTrending(){
+
+ const sorted=[...state]
+ .map((s,i)=>({i,...s,score:s.volume*s.price}))
+ .sort((a,b)=>b.score-a.score)
+ .slice(0,3);
+
+ document.getElementById("trending").innerHTML=
+ sorted.map(s=>`
+  <div class="item">
+    <span>${DRINKS[s.i].name}</span>
+    <span>${s.volume}🔥</span>
+  </div>
+ `).join("");
+}
+
+/* MARKET CRASH ENGINE */
+function crashSystem(){
+
+ const r=Math.random();
+
+ if(r<0.05){
+   document.getElementById("pulse").innerText="💥 CRASH EVENT";
+   state.forEach(s=>{
+     s.price *= 0.75;
+     s.momentum = -0.2;
+   });
+ }
+
+ else if(r<0.15){
+   document.getElementById("pulse").innerText="📉 Correction";
+ }
+
+ else{
+   document.getElementById("pulse").innerText="📊 Stable";
+ }
+}
+
+/* SIMULATION LOOP */
+function tick(){
+
+ state.forEach(s=>{
+
+  const drift=(Math.random()-0.5)*0.02;
+
+  s.price *= (1 + drift + s.momentum);
+  s.price = clamp(s.price,5,15);
+
+  s.momentum *= 0.9;
+
+  s.history.push(s.price);
+  if(s.history.length>30) s.history.shift();
+
+ });
+
+ crashSystem();
+ render();
+}
+
+render();
+setInterval(tick,1200);
+
+/* AUTO DEMO CUSTOMERS */
+setInterval(()=>{
+ const i=Math.floor(Math.random()*state.length);
+ trade(i,Math.random()>0.5?1:-1);
+},1800);
+
+</script>
+
+</body>
+</html>
